@@ -1,6 +1,7 @@
 import { useEffect, useImperativeHandle, useRef, useState, forwardRef } from "react";
 import { loadBonkCore } from "../core/physics-loader.js";
 import { normalizeReplay } from "../core/decode.js";
+import { makeStudioMotion } from "./studioMotion.js";
 import { createInputResolver } from "../core/inputs.js";
 import { Muxer, ArrayBufferTarget } from "mp4-muxer";
 import { GIFEncoder, quantize, applyPalette } from "gifenc";
@@ -1054,7 +1055,24 @@ const ReplayPlayer = forwardRef(function ReplayPlayer({
   // parent's button disabled/labeled correctly without needing to lift the
   // underlying export state itself, which is entangled with the internal
   // engine ref.
+  function exportStudioMotion() {
+    const e=engine.current;
+    if(!e)return;
+    try{
+      const end=e.replay.es||e.computed;
+      if(end>18000)throw new Error("Map Studio motion export supports up to 10 minutes.");
+      ensureSimTo(end);
+      if(e.computed<1)throw new Error("No simulated motion available.");
+      const data=makeStudioMotion(e.replay,e.steps.slice(0,e.computed+1));
+      const blob=new Blob([JSON.stringify(data)],{type:"application/json"});
+      if(blob.size>25*1024*1024)throw new Error("Motion export exceeds Map Studio's 25 MB limit.");
+      const url=URL.createObjectURL(blob),a=document.createElement("a");
+      a.href=url;a.download="replay-motion.bonkreplay";a.click();
+      setTimeout(()=>URL.revokeObjectURL(url),1000);
+    }catch(err){console.error("Map Studio export failed",err);alert(err.message);}
+  }
   useImperativeHandle(ref, () => ({
+    exportStudioMotion,
     exportMp4: (options) => exportReplayMp4(options),
     exportGif: () => exportReplayGif(),
     // True once the replay is loaded and simulated enough to export.

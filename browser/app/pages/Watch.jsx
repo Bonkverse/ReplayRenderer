@@ -338,6 +338,7 @@ export default function Watch({ route }) {
                         <button role="menuitem" className="menu__item" onClick={() => { close(); playerRef.current?.exportGif(); }}>
                           GIF
                         </button>
+                        <button role="menuitem" className="menu__item" onClick={() => { close(); playerRef.current?.exportStudioMotion(); }}>Map Studio motion (.bonkreplay)</button>
                         <button role="menuitem" className="menu__item" onClick={() => { close(); downloadJson(); }}>
                           Replay data (JSON)
                         </button>
