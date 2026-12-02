@@ -2,6 +2,7 @@ import { useEffect, useImperativeHandle, useRef, useState, forwardRef } from "re
 import { loadBonkCore } from "../core/physics-loader.js";
 import { normalizeReplay } from "../core/decode.js";
 import { makeStudioMotion } from "./studioMotion.js";
+import {captureStudioAudio} from "./studioAudio.js";
 import { createInputResolver } from "../core/inputs.js";
 import { Muxer, ArrayBufferTarget } from "mp4-muxer";
 import { GIFEncoder, quantize, applyPalette } from "gifenc";
@@ -1055,7 +1056,7 @@ const ReplayPlayer = forwardRef(function ReplayPlayer({
   // parent's button disabled/labeled correctly without needing to lift the
   // underlying export state itself, which is entangled with the internal
   // engine ref.
-  function exportStudioMotion() {
+  async function exportStudioMotion() {
     const e=engine.current;
     if(!e)return;
     try{
@@ -1064,6 +1065,9 @@ const ReplayPlayer = forwardRef(function ReplayPlayer({
       ensureSimTo(end);
       if(e.computed<1)throw new Error("No simulated motion available.");
       const data=makeStudioMotion(e.replay,e.steps.slice(0,e.computed+1));
+      // Separate renderer prevents export from advancing the visible replay's particles.
+      let container,handler;
+      try{container=document.createElement('div');container.style.cssText='position:absolute;left:-10000px;top:0;width:730px;height:500px';document.body.append(container);handler=new e.core.CanvasHandler(container,'studio-audio');handler.setPlayerArray?.(e.replay.playerArray);data.audio=await captureStudioAudio({engine:e,handler});}catch(err){console.warn('Studio audio export unavailable',err);}finally{handler?.destroy?.();container?.remove();}
       const blob=new Blob([JSON.stringify(data)],{type:"application/json"});
       if(blob.size>25*1024*1024)throw new Error("Motion export exceeds Map Studio's 25 MB limit.");
       const url=URL.createObjectURL(blob),a=document.createElement("a");
