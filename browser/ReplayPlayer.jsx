@@ -1065,6 +1065,19 @@ const ReplayPlayer = forwardRef(function ReplayPlayer({
       ensureSimTo(end);
       if(e.computed<1)throw new Error("No simulated motion available.");
       const data=makeStudioMotion(e.replay,e.steps.slice(0,e.computed+1));
+      // Export bounded raster artwork, not raw avatar layers or account data.
+      for(let i=0;i<data.players.length;i++){
+        const avatar=e.rawAvatars?.[i];
+        if(!avatar)continue;
+        if(Number.isInteger(avatar.bc)&&avatar.bc>=0&&avatar.bc<=0xffffff)data.players[i].baseColor=avatar.bc;
+        if(typeof window.renderBonkAvatar!=='function')continue;
+        try{
+          const skinCanvas=document.createElement('canvas');
+          await window.renderBonkAvatar(skinCanvas,avatar,256);
+          const image=skinCanvas.toDataURL('image/png');
+          if(image.length<=350000)data.players[i].skinImage=image;
+        }catch(err){console.warn('Studio skin export unavailable for player',i,err);}
+      }
       // Separate renderer prevents export from advancing the visible replay's particles.
       let container,handler;
       try{container=document.createElement('div');container.style.cssText='position:absolute;left:-10000px;top:0;width:730px;height:500px';document.body.append(container);handler=new e.core.CanvasHandler(container,'studio-audio');handler.setPlayerArray?.(e.replay.playerArray);data.audio=await captureStudioAudio({engine:e,handler});}catch(err){console.warn('Studio audio export unavailable',err);}finally{handler?.destroy?.();container?.remove();}
